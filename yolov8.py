@@ -1,67 +1,64 @@
+from ultralytics import YOLO
 import cv2
 import numpy as np
-from ultralytics import YOLO
 
-def calculate_camera_height(image_path):
-    # 1. Load the pre-trained YOLOv8 model (automatically downloads on first run)
-    # This model detects standard objects like 'book' out of the box
-    model = YOLO("yolov8n.pt") 
-    
-    # 2. Load the image to get total resolution
+
+def segment_person(image_path, output_path='segmented_person.png'):
+    model = YOLO('yolov8s-seg.pt')
+    results = model(image_path, classes=0)
+
     image = cv2.imread(image_path)
     if image is None:
-        print("Error: Could not load image. Check the path.")
-        return
+        raise FileNotFoundError(f'Could not open image: {image_path}')
+
+    # White background
+    white_bg = np.ones_like(image) * 255
+
+    if results and results[0].masks is not None:
+
         
-    img_height, img_width, _ = image.shape
-    print(f"Total Image Resolution: {img_width}x{img_height} pixels")
-    
-    # 3. Run AI Inference
-    results = model(image)
-    
-    book_box = None
-    
-    # 4. Filter detections specifically for a 'book'
-    for r in results:
-        for box in r.boxes:
-            class_id = int(box.cls[0])
-            class_name = model.names[class_id]
-            
-            if class_name == 'person':
-                # Get bounding box coordinates: [xmin, ymin, xmax, ymax]
-                book_box = box.xyxy[0].cpu().numpy()
-                break # Take the highest confidence book detected
-                
-    if book_box is None:
-        print("AI status: Could not clearly identify a book. Try a cleaner background or better lighting.")
-        return
 
-    # 5. Extract dimensions of the detected book
-    x1, y1, x2, y2 = book_box
-    book_pixel_width = x2 - x1
-    book_pixel_height = y2 - y1
-    
-    print(f"\n--- AI Detection Successful ---")
-    print(f"Book Location in Image: Left={int(x1)}, Top={int(y1)}, Right={int(x2)}, Bottom={int(y2)}")
-    print(f"Book Width in Pixels: {book_pixel_width:.2f} px")
-    print(f"Book Height in Pixels: {book_pixel_height:.2f} px")
-    
-    # 6. Apply Trigonometry & Camera Physics
-    # Based on your 25mm equivalent focal length and A4 dimensions (21cm x 29.7cm)
-    # Standard 35mm sensor width reference is 36mm
-    FOCAL_LENGTH_35MM = 25.0  # mm
-    SENSOR_WIDTH_35MM = 36.0  # mm
-    A4_SHORT_EDGE_CM = 165.0   # cm
-    
-    # Calculate what percentage of the full image width the book occupies
-    frame_fraction = book_pixel_width / img_width
-    
-    # Formula: Height = (Real_Size * Focal_Length) / (Sensor_Size * Frame_Fraction)
-    estimated_height_cm = (A4_SHORT_EDGE_CM * FOCAL_LENGTH_35MM) / (SENSOR_WIDTH_35MM * frame_fraction)
-    
-    print(f"\n--- Final Result ---")
-    print(f"The camera was approximately {estimated_height_cm:.2f} cm ({estimated_height_cm/2.54:.1f} inches) away from the book.")
+        # Get original image dimensions
+        h, w = image.shape[:2]
 
-# Example usage:
-# Replace 'your_book_image.jpg' with the actual path to your file
-calculate_camera_height("images/front.jpg")
+        # Combined mask for all detected persons
+        combined_mask = np.zeros((h, w), dtype=bool)
+
+        for mask in results[0].masks.data:
+
+            # Convert tensor to numpy
+            seg_mask = mask.cpu().numpy()
+
+            # Resize mask to original image size
+            seg_mask = cv2.resize(
+                seg_mask,
+                (w, h),
+                interpolation=cv2.INTER_NEAREST
+            )
+
+            # Convert to boolean mask
+            seg_mask = seg_mask > 0.5
+
+            combined_mask |= seg_mask
+
+            # Copy only person pixels to white background
+            white_bg[combined_mask] = image[combined_mask]
+
+    #blended = cv2.addWeighted(image, 0.6, overlay, 0.4, 0)
+    cv2.imwrite(output_path, white_bg)
+
+    cv2.imshow('Person Segmentation', white_bg)
+    cv2.waitKey(0)
+    cv2.destroyAllWindows()
+
+    return output_path
+
+
+if __name__ == '__main__':
+    import sys
+
+    image_path = sys.argv[1] if len(sys.argv) > 1 else 'input.jpg'
+    output_path = sys.argv[2] if len(sys.argv) > 2 else 'segmented_person.png'
+
+    result_path = segment_person(image_path, output_path)
+    print(result_path)
