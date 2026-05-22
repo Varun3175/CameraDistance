@@ -1,0 +1,18 @@
+python -m venv .venv 
+.venv\Scripts\Activate
+pip install mediapipe
+
+# Mediapipe introduction
+https://colab.research.google.com/github/googlesamples/mediapipe/blob/main/examples/pose_landmarker/python/%5BMediaPipe_Python_Tasks%5D_Pose_Landmarker.ipynb#scrollTo=gxbHBsF-8Y_l
+
+# Checking the mediapipe in correct venv or not
+G:/Clothing/.venv/Scripts/python.exe -c "import importlib.util, sys; print(sys.executable); print(importlib.util.find_spec('mediapipe'))"
+G:\Clothing\.venv\Scripts\python.exe
+ModuleSpec(name='mediapipe', loader=<_frozen_importlib_external.SourceFileLoader object at 0x00000262122763F0>, origin='G:\\Clothing\\.venv\\Lib\\site-packages\\mediapipe\\__init__.py', submodule_search_locations=['G:\\Clothing\\.venv\\Lib\\site-packages\\mediapipe'])
+
+# Download Model 
+# Windows
+curl.exe -L https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task -o pose_landmarker.task
+
+# Linux
+!wget -O pose_landmarker.task -q https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task
