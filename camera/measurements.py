@@ -1,7 +1,7 @@
 import cv2
 import mediapipe as mp
 import numpy as np
-import mediapipe3
+import camera.mediapipe3 as mediapipe3
 
 
 def calculate_shoulder_width(image_path):

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Live Auto-Refreshing Graph</title>
+    <style>
+        body { text-align: center; font-family: Arial, sans-serif; background: #f4f4f4; padding: 20px; }
+        img { background: white; box-shadow: 0 4px 8px rgba(0,0,0,0.1); border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <h2>Live Rolling Graph (Auto-updates every 0.5s)</h2>
+    <img id="graph" src="http://127.0.0.1:8000/get_graph" alt="Live Graph" width="600">
+
+    <script>
+        // This script runs inside your browser and forces the image to reload every 500ms
+        setInterval(function() {
+            var img = document.getElementById('graph');
+            // Adding a timestamp (?t=...) forces the browser to bypass its cache and get a fresh image
+            img.src = "http://127.0.0.1:8000/get_graph?t=" + new Date().getTime();
+        }, 500); 
+    </script>
+</body>
+</html>
