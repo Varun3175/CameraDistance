@@ -153,6 +153,36 @@ def write_images_to_disk(annotated_image, visualized_mask, cropped_numbers, file
     success3 = cv2.imwrite(f'images/annotated_with_numbers_{filename}', cropped_numbers)
     print(f'Annotated image saved: {success1}, Segmentation mask saved: {success2}, Annotated with numbers saved: {success3}')
 
+def detect_pose(bgr_image: np.ndarray):
+    rgb = cv2.cvtColor(bgr_image, cv2.COLOR_BGR2RGB)
+    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+    return detector.detect(mp_image)
+
+def process_np_image(bgr_image: np.ndarray) -> bytes:
+    pose_result = detect_pose(bgr_image)
+
+    pose_landmarks_list = pose_result.pose_landmarks
+    pose_landmark_style = drawing_styles.get_default_pose_landmarks_style()
+    pose_connection_style = drawing_utils.DrawingSpec(color=(0, 255, 0), thickness=2)
+
+    pose_details = {
+        "landmarks": pose_landmarks_list,
+        "landmark_style": pose_landmark_style,
+        "connection_style": pose_connection_style
+    }
+
+    segmentation_mask = pose_result.segmentation_masks[0].numpy_view()
+    segmentation_mask = np.squeeze(segmentation_mask)
+
+    # Convert to 3‑channel uint8 image for visualization.
+    visualized_mask = (segmentation_mask * 255).astype(np.uint8)
+    visualized_mask = np.stack([visualized_mask]*3, axis=-1)
+    # encode to PNG bytes
+    success, buf = cv2.imencode(".png", visualized_mask)
+    if not success:
+        raise RuntimeError("Failed to encode image")
+    return buf.tobytes()
+
 
 def main():
     img, filename = load_image()

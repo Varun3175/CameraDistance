@@ -1,8 +1,7 @@
 import cv2
 import mediapipe as mp
 import numpy as np
-import mediapipe3
-
+import camera.mediapipe3 as mediapipe3
 
 def calculate_shoulder_width(image_path):
 
@@ -47,6 +46,7 @@ def calculate_shoulder_width(image_path):
 
     # Person pixels = non-white
     person_mask = gray < 245
+    cv2.imwrite("person_mask_d.png", person_mask.astype(np.uint8) * 255)
 
     mp_shoulder_width = np.linalg.norm([rx - lx, ry - ly])
     print(f"Mediapipe shoulder width (pixels): {mp_shoulder_width:.2f}")
@@ -78,6 +78,30 @@ def calculate_shoulder_width(image_path):
         3
     )
 
+
+
+    # Draw vertical lines at the detected person edges (full image height)
+    cv2.line(
+        vis,
+        (left_edge, 0),
+        (left_edge, h - 1),
+        (0, 255, 255),
+        1
+    )
+    cv2.line(
+        vis,
+        (right_edge, 0),
+        (right_edge, h - 1),
+        (0, 255, 255),
+        1
+    )
+
+
+    # Debug: print edge positions
+    print(f"Shoulder X: left={lx}, right={rx}")
+    print(f"Edge X: left={left_edge}, right={right_edge}")
+    print(f"Person mask at y_scan={y_scan}: {person_mask[y_scan, lx:rx+1]}")
+
     # Mark endpoints
     cv2.circle(vis, (left_edge, y_scan), 8, (0, 255, 0), -1)
     cv2.circle(vis, (right_edge, y_scan), 8, (0, 255, 0), -1)
@@ -105,6 +129,42 @@ def calculate_shoulder_width(image_path):
     cv2.destroyAllWindows()
 
     print("Shoulder width (pixels):", shoulder_width_pixels)
+
+    return shoulder_width_pixels, mp_shoulder_width
+
+def calculate_shoulder_width_from_image(image: np.ndarray):
+    h, w = image.shape[:2]
+
+    rgb_image_np = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_image_np)
+
+    pose_result = mediapipe3.detector.detect(mp_image)
+    if not pose_result.pose_landmarks:
+        raise Exception("No pose detected")
+
+    pose_landmarks = pose_result.pose_landmarks[0]
+    left_shoulder = pose_landmarks[11]
+    right_shoulder = pose_landmarks[12]
+
+    lx = int(left_shoulder.x * w)
+    ly = int(left_shoulder.y * h)
+    rx = int(right_shoulder.x * w)
+    ry = int(right_shoulder.y * h)
+
+    y_scan = int((ly + ry) / 2)
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    person_mask = gray < 245
+
+    left_edge = lx
+    while left_edge > 0 and person_mask[y_scan, left_edge]:
+        left_edge -= 1
+
+    right_edge = rx
+    while right_edge < w - 1 and person_mask[y_scan, right_edge]:
+        right_edge += 1
+
+    shoulder_width_pixels = right_edge - left_edge
+    mp_shoulder_width = np.linalg.norm([rx - lx, ry - ly])
 
     return shoulder_width_pixels, mp_shoulder_width
 
@@ -164,7 +224,29 @@ def person_height(image_path):
     print("Person height (pixels):", height_pixels)
 
     return height_pixels
+
+def person_height_from_image(image: np.ndarray):
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    person_mask = gray < 245
+    rows_with_person = np.any(person_mask, axis=1)
+    if not np.any(rows_with_person):
+        raise Exception("No person detected")
+    top_y = np.argmax(rows_with_person)
+    bottom_y = len(rows_with_person) - 1 - np.argmax(rows_with_person[::-1])
+    return bottom_y - top_y
     
+
+def analyze_image(image: np.ndarray, real_height_cm: float = 165.0):
+    shoulder_px, mp_shoulder_px = calculate_shoulder_width_from_image(image)
+    height_px = person_height_from_image(image)
+    cm_per_pixel = real_height_cm / height_px
+    shoulder_width_cm = shoulder_px * cm_per_pixel
+    return {
+        "shoulder_pixels": shoulder_px,
+        "mediapipe_shoulder_pixels": mp_shoulder_px,
+        "height_pixels": height_px,
+        "shoulder_width_cm": shoulder_width_cm
+    }
 
 def main():
     import sys

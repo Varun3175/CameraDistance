@@ -1,0 +1,14 @@
+HTTP/1.1 100 Continue
+
+HTTP/1.1 200 OK
+date: Tue, 26 May 2026 13:06:29 GMT
+server: uvicorn
+x-shoulder-pixels: 985
+x-mp-shoulder-pixels: 778.7868771364859
+x-waist-pixels: 889
+x-height-pixels: 3512
+x-shoulder-width-cm: 46.27705011389522
+x-waist-width-cm: 41.766799544419136
+content-length: 677119
+content-type: image/png
+

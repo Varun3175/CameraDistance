@@ -1,0 +1,8 @@
+HTTP/1.1 100 Continue
+
+HTTP/1.1 500 Internal Server Error
+date: Wed, 27 May 2026 09:17:11 GMT
+server: uvicorn
+content-length: 21
+content-type: text/plain; charset=utf-8
+
